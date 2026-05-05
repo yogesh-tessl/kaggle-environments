@@ -111,10 +111,18 @@ class ParseResult:
             if no legal move could be matched.
         raw_action: The raw move the model attempted to play (even if
             illegal).  Used to build rethink prompts.
+        action: Optional override for the action dict returned to the
+            environment.  When set, ``create_agent_fn`` uses this dict
+            (merged with ``thoughts`` / ``status``) instead of the
+            default ``{"submission": int}`` mapping.  This is needed for
+            games whose actions are not simple integer submissions (e.g.
+            free-form clues in Word Association).  Parsing succeeds when
+            *either* ``legal_action`` or ``action`` is not ``None``.
     """
 
     legal_action: str | None = None
     raw_action: str | None = None
+    action: dict[str, Any] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +164,11 @@ class GameHarness(Protocol):
 
         Returns a ``ParseResult``.  If ``legal_action`` is not ``None`` it
         must be one of the strings in ``legal_action_strings``.
+
+        For games whose actions are not simple integer submissions, set
+        ``ParseResult.action`` to the dict the environment expects.
+        Parsing succeeds when *either* ``legal_action`` or ``action``
+        is not ``None``.
         """
         ...
 
@@ -351,9 +364,9 @@ def create_agent_fn(
 
             result = game_harness.parse_response(content, legal_action_strings)
 
-            if result.legal_action is not None:
-                idx = legal_action_strings.index(result.legal_action)
-                move_history.append(result.legal_action)
+            if result.legal_action is not None or result.action is not None:
+                if result.legal_action is not None:
+                    move_history.append(result.legal_action)
                 _TELEMETRY(
                     action_is_legal=True,
                     legal_action={
@@ -361,12 +374,20 @@ def create_agent_fn(
                         "legal_action": result.legal_action,
                     },
                 )
-                action: dict[str, Any] = {
-                    "submission": legal_actions[idx],
-                    "actionString": result.legal_action,
-                    "thoughts": last_content,
-                    "status": "OK",
-                }
+                if result.action is not None:
+                    action: dict[str, Any] = {
+                        **result.action,
+                        "thoughts": last_content,
+                        "status": "OK",
+                    }
+                else:
+                    idx = legal_action_strings.index(result.legal_action)
+                    action = {
+                        "submission": legal_actions[idx],
+                        "actionString": result.legal_action,
+                        "thoughts": last_content,
+                        "status": "OK",
+                    }
                 if save_prompt:
                     action["prompt"] = prompt
                 return action
