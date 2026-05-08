@@ -38,12 +38,13 @@ export default function GameOver() {
   const step = options.replay.steps.at(options.step);
   // TODO(pim-at-stink): https://github.com/Stinkstudios/kaggle-ai-visualiser/issues/15
   if (!step) return null;
-  if (!step.winner) return null;
+  if (!step.isTerminal) return null;
 
   const winnerColor = step.winner;
   const blackName = game.getHeaders()['b'] ?? 'Black';
   const whiteName = game.getHeaders()['w'] ?? 'White';
   const winnerName = winnerColor === 'black' ? blackName : whiteName;
+  const loserName = winnerColor === 'black' ? whiteName : blackName;
 
   const board = game.board().flat();
   const captures = {
@@ -83,6 +84,15 @@ export default function GameOver() {
   const allDurations = [...durations.black, ...durations.white];
   const gameDuration = allDurations.reduce((a, b) => a + b, 0);
 
+  const winnerText = step.winner ? `Winner is ${winnerName}!` : `It's a draw!`;
+
+  const forfeits = new Map<string, string>([
+    ['TIMEOUT', `${loserName} ran out of time`],
+    ['ERROR', `${loserName} submitted an illegal move`],
+    ['INVALID', `${loserName} failed to produce valid input`],
+  ]);
+  const forfeitText = forfeits.get(step.status || '') || null;
+
   const rows: StatRow[] = [
     {
       label: 'Pieces Captured',
@@ -107,10 +117,10 @@ export default function GameOver() {
     <dialog ref={dialogRef} className={styles.modal} aria-label="Game over" tabIndex={-1}>
       <div className="ribbon">
         <Ribbon>
-          <h2 className={styles.heading}>Winner is {winnerName}!</h2>
+          <h2 className={styles.heading}>{winnerText}</h2>
         </Ribbon>
       </div>
-      {step.forfeitReason && <p className={styles.forfeit}>{step.forfeitReason}</p>}
+      {forfeitText && <p className={styles.forfeit}>{forfeitText}</p>}
       <div className={styles.meta}>
         Game Duration: {formatDuration(gameDuration)}
         <br />
