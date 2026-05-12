@@ -1,3 +1,8 @@
+---
+name: create-environment
+description: "Create or update a Kaggle game environment with JSON specification, Python interpreter, renderer, agents, and tests. Use this skill whenever the user wants to build a new game, add a custom environment to kaggle-environments, write an interpreter or renderer, define observation/action schemas, or asks about the envs/ directory structure, specification format, or game lifecycle."
+---
+
 # Create / Update an Environment
 
 ## Step 1: Create the directory and files
